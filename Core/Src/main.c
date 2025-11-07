@@ -33,7 +33,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
-
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -102,6 +101,19 @@ void Execute_I2C_WriteSequence_5(void);
   * @brief  The application entry point.
   * @retval int
   */
+
+/* NMEA буфер */
+#define NMEA_BUF_LEN 128
+static char nmea_buf[NMEA_BUF_LEN];
+static volatile uint16_t nmea_pos = 0;
+static uint8_t uart2_rx_byte;
+
+/* Прототипи локальних функцій */
+static double nmea_to_deg(const char *s);
+static void process_nmea_sentence(const char *s);
+static void show_gps_on_oled(double lat, char lat_dir, double lon, char lon_dir, double alt, int sats, const char *utc_time);
+//static void nmea_start_rx(void);
+static void nmea_start_rx(void);
 int main(void)
 {
 
@@ -162,14 +174,10 @@ int main(void)
       /* Запускаємо перший прийом байта у прериванні */
 //      HAL_UART_Receive_IT(&huart2, &rxByte, 1);
 
+//      ssd1306_init();
+//      ssd1306_clear();
 
-  	  E32_Init(); /* встановити 0 0 режим, якщо пiни присутні */
-  	  const char msg[] = "Hello from STM32F103 via E32\r\n";
-
-      ssd1306_init();
-      ssd1306_clear();
-
-      ssd1306_write_string(0, 0, "GPS: init...");
+//      ssd1306_write_string(0, 0, "GPS: init...");
       /* Почати прийом байта UART2 у режимі переривань */
 	  nmea_start_rx();
       /* Вивід 2 рядків прикладу */
@@ -181,8 +189,10 @@ int main(void)
 //      ssd1306_write_string(0, 5, "Lon: 94.0297 E");
 //      ssd1306_write_string(0, 6, "Alt: 296 m");
 //      ssd1306_write_string(0, 7, "----------------");
+	  E32_RegisterUart(&huart3);
+	  E32_Init(); /* встановити 0 0 режим, якщо пiни присутні */
 
-
+	    const char msg[] = "Hello from STM32F103 via E32\r\n";
       /* За потреби: змінюйте контраст та інші параметри */
       while (1) {
 //          GPS_Process();
@@ -194,12 +204,14 @@ int main(void)
 //              gps_new_flag = 0;
 //          }
     	  /* Якщо AUX підключений, можна чекати готовності */
-		  E32_WaitAux(200);
-		  if (E32_SendPayload((uint8_t*)msg, strlen(msg)) != HAL_OK)
-		  {
-			Error_Handler();
-		  }
-          HAL_Delay(5000);
+    	      E32_WaitAux(200);
+
+    	      if (E32_SendPayload((uint8_t*)msg, strlen(msg)) != HAL_OK)
+    	      {
+    	        Error_Handler();
+    	      }
+
+    	      HAL_Delay(5000);
       }
 
 
@@ -363,21 +375,16 @@ static void MX_USART2_UART_Init(void)
 
 }
 
-/**
-  * @brief USART3 Initialization Function
-  * @param None
-  * @retval None
-  */
 static void MX_USART3_UART_Init(void)
 {
 
-  /* USER CODE BEGIN USART3_Init 0 */
+  /* USER CODE BEGIN USART2_Init 0 */
 
-  /* USER CODE END USART3_Init 0 */
+  /* USER CODE END USART2_Init 0 */
 
-  /* USER CODE BEGIN USART3_Init 1 */
+  /* USER CODE BEGIN USART2_Init 1 */
 
-  /* USER CODE END USART3_Init 1 */
+  /* USER CODE END USART2_Init 1 */
   huart3.Instance = USART3;
   huart3.Init.BaudRate = 9600;
   huart3.Init.WordLength = UART_WORDLENGTH_8B;
@@ -390,12 +397,11 @@ static void MX_USART3_UART_Init(void)
   {
     Error_Handler();
   }
-  /* USER CODE BEGIN USART3_Init 2 */
+  /* USER CODE BEGIN USART2_Init 2 */
 
-  /* USER CODE END USART3_Init 2 */
+  /* USER CODE END USART2_Init 2 */
 
 }
-
 /**
   * @brief GPIO Initialization Function
   * @param None
